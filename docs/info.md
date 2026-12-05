@@ -1,30 +1,31 @@
 ## How it works
 
-The project is a SiBrain grid: 2 layers of 4 x 4 cells, 32 LUT8 neurons,
-each the bit its 8-bit table holds at a 3-bit address. In the input layer
-the address is the cell's 3-bit input pixel; in the output layer it is the
-state of the input-layer cell at the same place and of its two +1
-neighbours, the grid wrapping around in each direction.
+SiBrain is a neural network of neurons, each implemented as a single LUT,
+organized as a multi-sheet torus. One of the sheets is the input and one of
+the sheets produces the output. This ASIC implements 2 sheets of a 4x4
+torus, 32 neurons (LUTs), each LUT with 3 inputs and 8 configurable bits.
+The LUTs are configurable, and we have trained weights for a small language
+model and for parity MNIST (84.1% correct).
 
 The grid is a hardened macro of 16 identical custom tiles on a 4 x 4 array
-(gf180mcu, 310.50 x 85.68 um, `macro/`): a tile is one position (x1, x2) with
-both layers' tables (two LUT8s in one bit array), its pixel and its state
-flop, 274 transistors. The tiles are placed by projecting the torus onto
-the plane, so every wire between tiles is a pre-designed straight segment
-on a fixed track. The UART, the table and pixel writes and the run control
-are standard cells in the band above the array. The output is read out
-over the tiles' scan chain.
+(gf180mcu, 310.50 x 85.68 um): a tile is one position of the torus with
+both sheets' LUTs (in one bit array), its input and its state flop, 274
+transistors. The tiles are placed by projecting the torus onto the plane,
+so every wire between tiles is a pre-designed straight segment on a fixed
+track. The UART, the table and input writes and the run control are
+standard cells in the band above the array and the strip to its right.
+The output is read out over the tiles' scan chain.
 
 The UART runs at 1 Mbaud with the 25 MHz clock (8N1, receive on ui[3], send
 on uo[4]):
 
 1. A break (the receive line low for at least 20 bit times), then the line
-   high for at least 20 bit times, starts a table load: 32 bytes, the 32
-   tables in order (`sib_host.py --rows`).
-2. Each input is 6 bytes: 16 cells of 3 bits, cell 0 in the most
-   significant bits of the first byte. The grid runs 7 time steps from reset
-   with it and replies with the output layer: 2 bytes, cell 0 in the most
-   significant bit.
+   high for at least 20 bit times, starts a table load: the 32 tables, one
+   byte per LUT.
+2. Each input is 6 bytes: 3 bits for each of the 16 input-sheet neurons,
+   neuron 0 in the most significant bits of the first byte. The grid runs
+   7 time steps from reset with it and replies with the output sheet: 2
+   bytes, neuron 0 in the most significant bit.
 
 ## Pins
 
@@ -47,20 +48,12 @@ uio pins are always inputs.
 ## How to test
 
 With a 25 MHz clock, hold rst_n low, then high. Connect a UART at 1 Mbaud:
-its TX to ui[3], its RX to uo[4]. In the project folder, make the tables and
-test inputs of the trained grid (from the stored weights, without training)
-and run the host:
+its TX to ui[3], its RX to uo[4]. Load the tables (a break, then the 32
+table bytes), then send 6-byte inputs and read the 2-byte replies.
 
-    make
-    python3 sib-core/sib_hw.py sib-train/configs/244-mnist2 mem --out .
-    (cd sib-train && SIB_OUT=$PWD/.. python3 sib_export.py configs/244-mnist2)
-    python3 sib-fpga/sib_host.py --port /dev/ttyUSB0 --baud 1000000 --params src/sib_params.vh \
-        --config sib-train/configs/244-mnist2 --load sib.mem --rows
-
-The cocotb test in `test/` loads tables over the UART, sends inputs and
-checks every reply against a Python model of the grid, on the RTL and on
-the gate-level netlist: random tables and inputs, then the tables and test
-inputs of each trained configuration of this grid in `sib-train/configs`.
+The cocotb test in `test/` loads random tables over the UART, sends random
+inputs and checks every reply against a Python model of the grid, on the
+RTL and on the gate-level netlist.
 
 ## External hardware
 
