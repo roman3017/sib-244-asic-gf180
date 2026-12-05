@@ -1,0 +1,6 @@
+[submodule "sib-core"]
+	path = sib-core
+	url = https://github.com/roman3017/sib-core.git
+[submodule "sib-asic"]
+	path = sib-asic
+	url = https://github.com/roman3017/sib-asic.git

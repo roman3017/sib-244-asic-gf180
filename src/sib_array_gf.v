@@ -1,0 +1,1 @@
+../sib-asic/lut/layout/gf180_244/sib_array_gf.v
